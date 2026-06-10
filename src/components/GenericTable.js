@@ -116,18 +116,23 @@ const GenericTable = ({ title, subtitle, buttonText, buttonAction, columns, data
                                     if (column.type === 'date') {
                                         return <TableCell key={`generic-table-date-${column.field}`}>{formatDate(new Date(row[column.field]))}</TableCell>;
                                     } else if (column.type === 'filepath') {
+                                        const cleanValue = row[column.field].trim();
+                                        const isAbsolute = cleanValue.startsWith('http');
+                                        const fileUrl = isAbsolute
+                                            ? cleanValue
+                                            : `${process.env.REACT_APP_API_URL}/${cleanValue}`;
                                         return (
                                             <TableCell key={`generic-table-filepath-${column.field}`}>
                                                 {isImageFile(row[column.field]) ? (
                                                     <Avatar
-                                                        src={row[column.field]}
+                                                        src={fileUrl}
                                                         alt="file"
                                                         sx={{ width: 70, height: 70, cursor: 'pointer' }}
-                                                        onClick={() => handleDownload(`${process.env.REACT_APP_API_URL}/${row[column.field]}`)} // Click to download
+                                                        onClick={() => handleDownload(fileUrl)} // Click to download
                                                     />
                                                 ) : (
                                                     <IconButton
-                                                        onClick={() => handleDownload(`${process.env.REACT_APP_API_URL}/${row[column.field]}`)}
+                                                        onClick={() => handleDownload(fileUrl)}
                                                     >
                                                         <DownloadIcon sx={{ color: '#4A90E2' }} /> {/* File icon */}
                                                     </IconButton>

@@ -20,24 +20,43 @@ const columns = [
         field: 'file_path',
         headerName: 'Reteta',
         renderCell: ({ row, value }) => {
+            if (!value) return null;
+
             const handleDownload = async () => {
                 try {
-                    const fileUrl = `${process.env.REACT_APP_API_URL}/${value}`;
+                    const cleanValue = value.trim();
+                    // Just check if it starts with http to catch any malformed absolute URLs (like https:/)
+                    const isAbsolute = cleanValue.startsWith('http');
+                    const fileUrl = isAbsolute 
+                        ? cleanValue 
+                        : `${process.env.REACT_APP_API_URL}/${cleanValue}`;
+                    
+                    if (isAbsolute) {
+                        // Vercel blob URLs usually have CORS issues for direct fetch from localhost,
+                        // so open directly in new tab to let browser handle the download.
+                        window.open(fileUrl, '_blank');
+                        return;
+                    }
+
                     const response = await fetch(fileUrl);
                     if (!response.ok) throw new Error("Network response was not ok");
                     const blob = await response.blob();
                     const url = window.URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.href = url;
-                    link.setAttribute('download', value.split('/').pop() || 'reteta');
+                    link.setAttribute('download', cleanValue.split('/').pop() || 'reteta');
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
                     window.URL.revokeObjectURL(url);
                 } catch (error) {
                     console.error("Failed to download file:", error);
-                    // Fallback to opening in new tab
-                    window.open(`${process.env.REACT_APP_API_URL}/${value}`, '_blank');
+                    const cleanValue = value.trim();
+                    const isAbsolute = cleanValue.startsWith('http');
+                    const fallbackUrl = isAbsolute 
+                        ? cleanValue 
+                        : `${process.env.REACT_APP_API_URL}/${cleanValue}`;
+                    window.open(fallbackUrl, '_blank');
                 }
             };
 
