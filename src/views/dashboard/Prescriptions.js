@@ -2,11 +2,12 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import GenericTable from "../../components/GenericTable";
 import { showErrorToast, showSuccessToast } from "../../utils/utilFunctions";
-import { Chip, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, List, ListItemButton, ListItemText } from "@mui/material";
+import { Chip, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, List, ListItemButton, ListItemText, IconButton } from "@mui/material";
 import { apiAddPrescription, apiGetPrescriptionsByDoctorId, apiGetPrescriptionsByPatientId, apiDeletePrescription } from "../../api/prescriptions";
 import { RIGHTS_MAPPING } from "../../utils/utilConstants";
 import dayjs from 'dayjs';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DownloadIcon from '@mui/icons-material/Download';
 import { addStyleToTextField } from "../../utils/utilFunctions";
 import { apiGetPatients } from "../../api/users";
 const columns = [
@@ -15,7 +16,38 @@ const columns = [
     { field: 'photo', headerName: 'Foto', type: 'filepath' },
     { field: 'phone', headerName: 'Telefon', type: 'string' },
     { field: 'email', headerName: 'Email', type: 'string' },
-    { field: 'file_path', headerName: 'Reteta', type: 'filepath' },
+    {
+        field: 'file_path',
+        headerName: 'Reteta',
+        renderCell: ({ row, value }) => {
+            const handleDownload = async () => {
+                try {
+                    const fileUrl = `${process.env.REACT_APP_API_URL}/${value}`;
+                    const response = await fetch(fileUrl);
+                    if (!response.ok) throw new Error("Network response was not ok");
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.setAttribute('download', value.split('/').pop() || 'reteta');
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    window.URL.revokeObjectURL(url);
+                } catch (error) {
+                    console.error("Failed to download file:", error);
+                    // Fallback to opening in new tab
+                    window.open(`${process.env.REACT_APP_API_URL}/${value}`, '_blank');
+                }
+            };
+
+            return (
+                <IconButton onClick={handleDownload}>
+                    <DownloadIcon sx={{ color: '#4A90E2' }} />
+                </IconButton>
+            );
+        }
+    },
 
     {
         field: 'created_at', headerName: 'Data', type: 'date', renderCell: ({ value }) => {
