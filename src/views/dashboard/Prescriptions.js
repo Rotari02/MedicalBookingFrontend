@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import GenericTable from "../../components/GenericTable";
-import { showErrorToast, showSuccessToast } from "../../utils/utilFunctions";
+import { showErrorToast, showSuccessToast, getToken } from "../../utils/utilFunctions";
 import { Chip, Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Box, List, ListItemButton, ListItemText, IconButton } from "@mui/material";
 import { apiAddPrescription, apiGetPrescriptionsByDoctorId, apiGetPrescriptionsByPatientId, apiDeletePrescription } from "../../api/prescriptions";
 import { RIGHTS_MAPPING } from "../../utils/utilConstants";
@@ -24,39 +24,44 @@ const columns = [
 
             const handleDownload = async () => {
                 try {
-                    const cleanValue = value.trim();
-                    // Just check if it starts with http to catch any malformed absolute URLs (like https:/)
-                    const isAbsolute = cleanValue.startsWith('http');
-                    const fileUrl = isAbsolute 
-                        ? cleanValue 
-                        : `${process.env.REACT_APP_API_URL}/${cleanValue}`;
+                    const downloadUrl = `${process.env.REACT_APP_API_URL}/api/prescriptions/download/${row.id}`;
+                    const token = getToken();
                     
-                    if (isAbsolute) {
-                        // Vercel blob URLs usually have CORS issues for direct fetch from localhost,
-                        // so open directly in new tab to let browser handle the download.
-                        window.open(fileUrl, '_blank');
-                        return;
+                    const response = await fetch(downloadUrl, {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.text();
+                        throw new Error(errorData || "Network response was not ok");
                     }
 
-                    const response = await fetch(fileUrl);
-                    if (!response.ok) throw new Error("Network response was not ok");
+                    // Extract filename from Content-Disposition header if available
+                    let filename = value.split('/').pop() || 'reteta';
+                    const contentDisposition = response.headers.get('content-disposition');
+                    if (contentDisposition && contentDisposition.includes('filename=')) {
+                        const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+                        const matches = filenameRegex.exec(contentDisposition);
+                        if (matches != null && matches[1]) { 
+                            filename = matches[1].replace(/['"]/g, '');
+                        }
+                    }
+
                     const blob = await response.blob();
                     const url = window.URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.href = url;
-                    link.setAttribute('download', cleanValue.split('/').pop() || 'reteta');
+                    link.setAttribute('download', filename);
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
                     window.URL.revokeObjectURL(url);
                 } catch (error) {
                     console.error("Failed to download file:", error);
-                    const cleanValue = value.trim();
-                    const isAbsolute = cleanValue.startsWith('http');
-                    const fallbackUrl = isAbsolute 
-                        ? cleanValue 
-                        : `${process.env.REACT_APP_API_URL}/${cleanValue}`;
-                    window.open(fallbackUrl, '_blank');
+                    showErrorToast("Eroare la descărcarea fișierului: " + error.message);
                 }
             };
 
